@@ -1,0 +1,102 @@
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import * as schema from "./schema.js";
+import { sql } from "drizzle-orm";
+import { resolve } from "path";
+import { homedir } from "os";
+import { mkdirSync } from "fs";
+
+const DATA_DIR = resolve(homedir(), ".yoyaku");
+
+function ensureDataDir(): void {
+  mkdirSync(DATA_DIR, { recursive: true });
+}
+
+export function getDbPath(): string {
+  ensureDataDir();
+  return resolve(DATA_DIR, "yoyaku.db");
+}
+
+export function createDb(dbPath?: string) {
+  const path = dbPath ?? getDbPath();
+  const sqlite = new Database(path);
+  sqlite.pragma("journal_mode = WAL");
+  sqlite.pragma("foreign_keys = ON");
+  const db = drizzle(sqlite, { schema });
+  return db;
+}
+
+export function initializeDb(dbPath?: string) {
+  const path = dbPath ?? getDbPath();
+  const sqlite = new Database(path);
+  sqlite.pragma("journal_mode = WAL");
+  sqlite.pragma("foreign_keys = ON");
+
+  const db = drizzle(sqlite, { schema });
+
+  // Create tables if they don't exist
+  db.run(sql`
+    CREATE TABLE IF NOT EXISTS projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      description TEXT,
+      created_at TEXT NOT NULL
+    )
+  `);
+
+  db.run(sql`
+    CREATE TABLE IF NOT EXISTS resource_groups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL REFERENCES projects(id),
+      name TEXT NOT NULL,
+      description TEXT
+    )
+  `);
+
+  db.run(sql`
+    CREATE TABLE IF NOT EXISTS resources (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL REFERENCES projects(id),
+      group_id INTEGER REFERENCES resource_groups(id),
+      name TEXT NOT NULL,
+      type TEXT NOT NULL,
+      available_hours TEXT,
+      available_days TEXT,
+      created_at TEXT NOT NULL
+    )
+  `);
+
+  db.run(sql`
+    CREATE TABLE IF NOT EXISTS restrictions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL REFERENCES projects(id),
+      name TEXT NOT NULL,
+      expression TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'deny',
+      combine_mode TEXT NOT NULL DEFAULT 'and',
+      priority INTEGER NOT NULL DEFAULT 0,
+      valid_from TEXT,
+      valid_until TEXT,
+      recurrence TEXT,
+      created_at TEXT NOT NULL
+    )
+  `);
+
+  db.run(sql`
+    CREATE TABLE IF NOT EXISTS reservations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL REFERENCES projects(id),
+      resource_id INTEGER REFERENCES resources(id),
+      email TEXT NOT NULL,
+      start_time TEXT NOT NULL,
+      end_time TEXT NOT NULL,
+      date TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'confirmed',
+      created_at TEXT NOT NULL
+    )
+  `);
+
+  return db;
+}
+
+export { schema };
