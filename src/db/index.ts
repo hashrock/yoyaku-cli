@@ -40,9 +40,17 @@ export function initializeDb(dbPath?: string) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       description TEXT,
+      business_hours TEXT,
       created_at TEXT NOT NULL
     )
   `);
+
+  // マイグレーション: 既存テーブルに business_hours カラムがなければ追加
+  try {
+    db.run(sql`ALTER TABLE projects ADD COLUMN business_hours TEXT`);
+  } catch {
+    // カラムが既に存在する場合は無視
+  }
 
   db.run(sql`
     CREATE TABLE IF NOT EXISTS resource_groups (
@@ -78,6 +86,17 @@ export function initializeDb(dbPath?: string) {
       valid_from TEXT,
       valid_until TEXT,
       recurrence TEXT,
+      created_at TEXT NOT NULL
+    )
+  `);
+
+  db.run(sql`
+    CREATE TABLE IF NOT EXISTS schedule_overrides (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      resource_id INTEGER NOT NULL REFERENCES resources(id),
+      date TEXT NOT NULL,
+      available INTEGER NOT NULL,
+      available_hours TEXT,
       created_at TEXT NOT NULL
     )
   `);

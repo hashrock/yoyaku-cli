@@ -13,7 +13,7 @@ export function createResourceCommand(): Command {
     .requiredOption("-t, --type <type>", "種類 (staff/seat/room)")
     .option(
       "--hours <hours>",
-      '営業時間 (例: "09:00-18:00")',
+      '営業時間 (例: "09:00-18:00" 複数: "09:00-12:00,13:00-18:00")',
     )
     .option(
       "--days <days>",
@@ -35,8 +35,17 @@ export function createResourceCommand(): Command {
 
         let availableHours: string | null = null;
         if (opts.hours) {
-          const [start, end] = opts.hours.split("-");
-          availableHours = JSON.stringify({ start, end });
+          const segments = opts.hours.split(",");
+          if (segments.length === 1) {
+            const [start, end] = segments[0].split("-");
+            availableHours = JSON.stringify({ start, end });
+          } else {
+            const ranges = segments.map((seg) => {
+              const [start, end] = seg.split("-");
+              return { start, end };
+            });
+            availableHours = JSON.stringify(ranges);
+          }
         }
 
         let availableDays: string | null = null;
@@ -88,9 +97,16 @@ export function createResourceCommand(): Command {
         const days = r.availableDays
           ? JSON.parse(r.availableDays)
           : null;
-        const hoursStr = hours
-          ? `${hours.start}-${hours.end}`
-          : "デフォルト";
+        let hoursStr: string;
+        if (!hours) {
+          hoursStr = "デフォルト";
+        } else if (Array.isArray(hours)) {
+          hoursStr = hours
+            .map((h: { start: string; end: string }) => `${h.start}-${h.end}`)
+            .join(",");
+        } else {
+          hoursStr = `${hours.start}-${hours.end}`;
+        }
         const dayNames = ["日", "月", "火", "水", "木", "金", "土"];
         const daysStr = days
           ? (days as number[]).map((d: number) => dayNames[d]).join(",")

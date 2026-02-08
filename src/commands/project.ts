@@ -10,18 +10,34 @@ export function createProjectCommand(): Command {
     .description("新しいプロジェクトを作成")
     .argument("<name>", "プロジェクト名")
     .option("-d, --description <desc>", "説明")
-    .action((name: string, opts: { description?: string }) => {
-      const db = initializeDb();
-      const result = db
-        .insert(schema.projects)
-        .values({
-          name,
-          description: opts.description ?? null,
-        })
-        .returning()
-        .get();
-      console.log(`プロジェクトを作成しました: ID=${result.id}, 名前=${result.name}`);
-    });
+    .option(
+      "--hours <hours>",
+      '営業時間 (例: "09:00-20:00")',
+    )
+    .action(
+      (name: string, opts: { description?: string; hours?: string }) => {
+        const db = initializeDb();
+
+        let businessHours: string | null = null;
+        if (opts.hours) {
+          const [start, end] = opts.hours.split("-");
+          businessHours = JSON.stringify({ start, end });
+        }
+
+        const result = db
+          .insert(schema.projects)
+          .values({
+            name,
+            description: opts.description ?? null,
+            businessHours,
+          })
+          .returning()
+          .get();
+        console.log(
+          `プロジェクトを作成しました: ID=${result.id}, 名前=${result.name}`,
+        );
+      },
+    );
 
   cmd
     .command("list")
