@@ -6,6 +6,7 @@ export interface CelContext {
     type: string;
     name: string;
     group?: string;
+    capacity?: number;
   };
   /** 予約時間情報 */
   reservation?: {

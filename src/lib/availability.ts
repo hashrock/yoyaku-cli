@@ -46,7 +46,7 @@ export function getAvailableSlots(
     .where(eq(schema.resources.projectId, projectId))
     .all();
 
-  // 既存予約取得
+  // 既存予約取得（confirmedのみ）
   const existingReservations = db
     .select()
     .from(schema.reservations)
@@ -153,6 +153,8 @@ export function getAvailableSlots(
         groupName = group?.name;
       }
 
+      const capacity = resource.capacity;
+
       for (
         let start = startMinutes;
         start + durationMinutes <= endMinutes;
@@ -161,20 +163,21 @@ export function getAvailableSlots(
         const slotStart = minutesToTime(start);
         const slotEnd = minutesToTime(start + durationMinutes);
 
-        // このリソースの既存予約との重複チェック
-        const hasConflict = existingReservations.some((r) => {
+        // このリソースの既存予約との重複数をカウント
+        const overlappingCount = existingReservations.filter((r) => {
           if (r.resourceId !== resource.id) return false;
           const rStart = timeToMinutes(r.startTime);
           const rEnd = timeToMinutes(r.endTime);
           return start < rEnd && start + durationMinutes > rStart;
-        });
+        }).length;
 
-        if (!hasConflict) {
+        if (overlappingCount < capacity) {
           const celContext: CelContext = {
             resource: {
               type: resource.type,
               name: resource.name,
               group: groupName,
+              capacity,
             },
             reservation: {
               startHour: parseTime(slotStart).hour,

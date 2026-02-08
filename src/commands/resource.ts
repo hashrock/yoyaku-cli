@@ -20,6 +20,7 @@ export function createResourceCommand(): Command {
       "営業日 (0=日,1=月,...,6=土 カンマ区切り 例: 1,2,3,4,5)",
     )
     .option("-g, --group <id>", "リソースグループID")
+    .option("--capacity <num>", "同時予約受付数（デフォルト: 1）", "1")
     .action(
       (
         name: string,
@@ -29,6 +30,7 @@ export function createResourceCommand(): Command {
           hours?: string;
           days?: string;
           group?: string;
+          capacity: string;
         },
       ) => {
         const db = initializeDb();
@@ -55,11 +57,13 @@ export function createResourceCommand(): Command {
             type: opts.type,
             availableHours,
             availableDays,
+            capacity: Number(opts.capacity),
           })
           .returning()
           .get();
+        const capacityInfo = result.capacity > 1 ? `, 定員=${result.capacity}` : "";
         console.log(
-          `リソースを追加しました: ID=${result.id}, 名前=${result.name}, 種類=${result.type}`,
+          `リソースを追加しました: ID=${result.id}, 名前=${result.name}, 種類=${result.type}${capacityInfo}`,
         );
       },
     );
@@ -79,8 +83,8 @@ export function createResourceCommand(): Command {
         console.log("リソースはありません");
         return;
       }
-      console.log("ID\t名前\t\t種類\t営業時間\t\t営業日");
-      console.log("--\t----\t\t----\t--------\t\t------");
+      console.log("ID\t名前\t\t種類\t定員\t営業時間\t\t営業日");
+      console.log("--\t----\t\t----\t----\t--------\t\t------");
       for (const r of resources) {
         const hours = r.availableHours
           ? JSON.parse(r.availableHours)
@@ -96,7 +100,7 @@ export function createResourceCommand(): Command {
           ? (days as number[]).map((d: number) => dayNames[d]).join(",")
           : "全日";
         console.log(
-          `${r.id}\t${r.name}\t\t${r.type}\t${hoursStr}\t\t${daysStr}`,
+          `${r.id}\t${r.name}\t\t${r.type}\t${r.capacity}\t${hoursStr}\t\t${daysStr}`,
         );
       }
     });

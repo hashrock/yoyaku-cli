@@ -4,9 +4,10 @@ import { eq, and } from "drizzle-orm";
 import { unlinkSync } from "fs";
 import { resolve } from "path";
 import { tmpdir } from "os";
+import { randomBytes } from "crypto";
 
 function createTestDb() {
-  const dbPath = resolve(tmpdir(), `yoyaku-test-${Date.now()}.db`);
+  const dbPath = resolve(tmpdir(), `yoyaku-test-${Date.now()}-${randomBytes(4).toString("hex")}.db`);
   const db = initializeDb(dbPath);
   return { db, dbPath };
 }
