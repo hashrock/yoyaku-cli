@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 import { Command } from "commander";
-import { createProjectCommand } from "./commands/project.js";
+import { createContainer } from "./presentation/cli/container.js";
+import { createProjectCommand } from "./presentation/cli/project.js";
 import {
   createResourceCommand,
   createResourceGroupCommand,
-} from "./commands/resource.js";
-import { createRestrictionCommand } from "./commands/restriction.js";
-import { createScheduleCommand } from "./commands/schedule.js";
+} from "./presentation/cli/resource.js";
+import { createRestrictionCommand } from "./presentation/cli/restriction.js";
+import { createScheduleCommand } from "./presentation/cli/schedule.js";
 import {
   createReserveCommand,
   createReservationListCommand,
   createAvailableCommand,
   createApproveCommand,
   createRejectCommand,
-} from "./commands/reserve.js";
+} from "./presentation/cli/reserve.js";
+
+const container = createContainer();
 
 const program = new Command();
 
@@ -22,15 +25,15 @@ program
   .description("予約ページ作成CLIツール")
   .version("0.1.0");
 
-program.addCommand(createProjectCommand());
-program.addCommand(createResourceCommand());
-program.addCommand(createResourceGroupCommand());
-program.addCommand(createRestrictionCommand());
-program.addCommand(createScheduleCommand());
-program.addCommand(createReserveCommand());
-program.addCommand(createReservationListCommand());
-program.addCommand(createAvailableCommand());
-program.addCommand(createApproveCommand());
-program.addCommand(createRejectCommand());
+program.addCommand(createProjectCommand(container));
+program.addCommand(createResourceCommand(container));
+program.addCommand(createResourceGroupCommand(container));
+program.addCommand(createRestrictionCommand(container));
+program.addCommand(createScheduleCommand(container));
+program.addCommand(createReserveCommand(container));
+program.addCommand(createReservationListCommand(container));
+program.addCommand(createAvailableCommand(container));
+program.addCommand(createApproveCommand(container));
+program.addCommand(createRejectCommand(container));
 
 program.parse();

@@ -1,9 +1,10 @@
 import { Command } from "commander";
-import { initializeDb, schema } from "../db/index.js";
-import { eq } from "drizzle-orm";
+import type { Container } from "./container.js";
 
-export function createResourceCommand(): Command {
-  const cmd = new Command("resource").description("リソース管理（従業員・席など）");
+export function createResourceCommand(container: Container): Command {
+  const cmd = new Command("resource").description(
+    "リソース管理（従業員・席など）",
+  );
 
   cmd
     .command("add")
@@ -33,8 +34,6 @@ export function createResourceCommand(): Command {
           capacity: string;
         },
       ) => {
-        const db = initializeDb();
-
         let availableHours: string | null = null;
         if (opts.hours) {
           const segments = opts.hours.split(",");
@@ -52,25 +51,20 @@ export function createResourceCommand(): Command {
 
         let availableDays: string | null = null;
         if (opts.days) {
-          availableDays = JSON.stringify(
-            opts.days.split(",").map(Number),
-          );
+          availableDays = JSON.stringify(opts.days.split(",").map(Number));
         }
 
-        const result = db
-          .insert(schema.resources)
-          .values({
-            projectId: Number(opts.project),
-            groupId: opts.group ? Number(opts.group) : null,
-            name,
-            type: opts.type,
-            availableHours,
-            availableDays,
-            capacity: Number(opts.capacity),
-          })
-          .returning()
-          .get();
-        const capacityInfo = result.capacity > 1 ? `, 定員=${result.capacity}` : "";
+        const result = container.addResource.execute({
+          projectId: Number(opts.project),
+          groupId: opts.group ? Number(opts.group) : null,
+          name,
+          type: opts.type,
+          availableHours,
+          availableDays,
+          capacity: Number(opts.capacity),
+        });
+        const capacityInfo =
+          result.capacity > 1 ? `, 定員=${result.capacity}` : "";
         console.log(
           `リソースを追加しました: ID=${result.id}, 名前=${result.name}, 種類=${result.type}${capacityInfo}`,
         );
@@ -82,12 +76,7 @@ export function createResourceCommand(): Command {
     .description("リソース一覧を表示")
     .requiredOption("-p, --project <id>", "プロジェクトID")
     .action((opts: { project: string }) => {
-      const db = initializeDb();
-      const resources = db
-        .select()
-        .from(schema.resources)
-        .where(eq(schema.resources.projectId, Number(opts.project)))
-        .all();
+      const resources = container.listResources.execute(Number(opts.project));
       if (resources.length === 0) {
         console.log("リソースはありません");
         return;
@@ -98,15 +87,15 @@ export function createResourceCommand(): Command {
         const hours = r.availableHours
           ? JSON.parse(r.availableHours)
           : null;
-        const days = r.availableDays
-          ? JSON.parse(r.availableDays)
-          : null;
+        const days = r.availableDays ? JSON.parse(r.availableDays) : null;
         let hoursStr: string;
         if (!hours) {
           hoursStr = "デフォルト";
         } else if (Array.isArray(hours)) {
           hoursStr = hours
-            .map((h: { start: string; end: string }) => `${h.start}-${h.end}`)
+            .map(
+              (h: { start: string; end: string }) => `${h.start}-${h.end}`,
+            )
             .join(",");
         } else {
           hoursStr = `${hours.start}-${hours.end}`;
@@ -124,7 +113,7 @@ export function createResourceCommand(): Command {
   return cmd;
 }
 
-export function createResourceGroupCommand(): Command {
+export function createResourceGroupCommand(container: Container): Command {
   const cmd = new Command("group").description("リソースグループ管理");
 
   cmd
@@ -135,16 +124,11 @@ export function createResourceGroupCommand(): Command {
     .option("-d, --description <desc>", "説明")
     .action(
       (name: string, opts: { project: string; description?: string }) => {
-        const db = initializeDb();
-        const result = db
-          .insert(schema.resourceGroups)
-          .values({
-            projectId: Number(opts.project),
-            name,
-            description: opts.description ?? null,
-          })
-          .returning()
-          .get();
+        const result = container.createGroup.execute({
+          projectId: Number(opts.project),
+          name,
+          description: opts.description,
+        });
         console.log(
           `グループを作成しました: ID=${result.id}, 名前=${result.name}`,
         );
@@ -156,12 +140,7 @@ export function createResourceGroupCommand(): Command {
     .description("リソースグループ一覧を表示")
     .requiredOption("-p, --project <id>", "プロジェクトID")
     .action((opts: { project: string }) => {
-      const db = initializeDb();
-      const groups = db
-        .select()
-        .from(schema.resourceGroups)
-        .where(eq(schema.resourceGroups.projectId, Number(opts.project)))
-        .all();
+      const groups = container.listGroups.execute(Number(opts.project));
       if (groups.length === 0) {
         console.log("グループはありません");
         return;

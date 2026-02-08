@@ -1,8 +1,7 @@
 import { Command } from "commander";
-import { initializeDb, schema } from "../db/index.js";
-import { eq } from "drizzle-orm";
+import type { Container } from "./container.js";
 
-export function createRestrictionCommand(): Command {
+export function createRestrictionCommand(container: Container): Command {
   const cmd = new Command("restriction").description(
     "制約管理（CEL式による予約制約）",
   );
@@ -37,22 +36,17 @@ export function createRestrictionCommand(): Command {
           recurrence?: string;
         },
       ) => {
-        const db = initializeDb();
-        const result = db
-          .insert(schema.restrictions)
-          .values({
-            projectId: Number(opts.project),
-            name,
-            expression: opts.expression,
-            type: opts.type,
-            combineMode: opts.combine,
-            priority: Number(opts.priority),
-            validFrom: opts.from ?? null,
-            validUntil: opts.until ?? null,
-            recurrence: opts.recurrence ?? null,
-          })
-          .returning()
-          .get();
+        const result = container.addRestriction.execute({
+          projectId: Number(opts.project),
+          name,
+          expression: opts.expression,
+          type: opts.type,
+          combineMode: opts.combine,
+          priority: Number(opts.priority),
+          validFrom: opts.from ?? null,
+          validUntil: opts.until ?? null,
+          recurrence: opts.recurrence ?? null,
+        });
         console.log(
           `制約を追加しました: ID=${result.id}, 名前=${result.name}, CEL="${result.expression}"`,
         );
@@ -64,12 +58,9 @@ export function createRestrictionCommand(): Command {
     .description("制約一覧を表示")
     .requiredOption("-p, --project <id>", "プロジェクトID")
     .action((opts: { project: string }) => {
-      const db = initializeDb();
-      const restrictions = db
-        .select()
-        .from(schema.restrictions)
-        .where(eq(schema.restrictions.projectId, Number(opts.project)))
-        .all();
+      const restrictions = container.listRestrictions.execute(
+        Number(opts.project),
+      );
       if (restrictions.length === 0) {
         console.log("制約はありません");
         return;
@@ -88,10 +79,7 @@ export function createRestrictionCommand(): Command {
     .description("制約を削除")
     .argument("<id>", "制約ID")
     .action((id: string) => {
-      const db = initializeDb();
-      db.delete(schema.restrictions)
-        .where(eq(schema.restrictions.id, Number(id)))
-        .run();
+      container.removeRestriction.execute(Number(id));
       console.log(`制約を削除しました: ID=${id}`);
     });
 

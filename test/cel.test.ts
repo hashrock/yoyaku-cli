@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { evaluateCel, type CelContext } from "../src/lib/cel.js";
+import { evaluateCel, type CelContext } from "../src/domain/services/cel-evaluator.js";
 
 describe("CEL evaluation", () => {
   it("should evaluate simple comparison", () => {
@@ -25,7 +25,7 @@ describe("CEL evaluation", () => {
         startMinute: 0,
         endHour: 11,
         endMinute: 0,
-        dayOfWeek: 3, // Wednesday
+        dayOfWeek: 3,
         date: "2026-02-11",
       },
     };
@@ -36,7 +36,7 @@ describe("CEL evaluation", () => {
         startMinute: 0,
         endHour: 11,
         endMinute: 0,
-        dayOfWeek: 0, // Sunday
+        dayOfWeek: 0,
         date: "2026-02-08",
       },
     };
