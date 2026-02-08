@@ -117,6 +117,9 @@ export function createProjectCommand(): Command {
         .values({
           name: config.name,
           description: config.description ?? null,
+          businessHours: config.businessHours
+            ? JSON.stringify(config.businessHours)
+            : null,
         })
         .returning()
         .get();
@@ -155,6 +158,7 @@ export function createProjectCommand(): Command {
                   availableDays: resConfig.availableDays
                     ? JSON.stringify(resConfig.availableDays)
                     : null,
+                  capacity: resConfig.capacity ?? 1,
                 })
                 .returning()
                 .get();
@@ -182,6 +186,7 @@ export function createProjectCommand(): Command {
               availableDays: resConfig.availableDays
                 ? JSON.stringify(resConfig.availableDays)
                 : null,
+              capacity: resConfig.capacity ?? 1,
             })
             .returning()
             .get();

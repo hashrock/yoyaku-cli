@@ -8,6 +8,8 @@ export interface ProjectConfig {
   name: string;
   /** プロジェクトの説明 */
   description?: string;
+  /** プロジェクトレベルの営業時間 */
+  businessHours?: { start: string; end: string };
   /** リソースグループ (グループに属するリソースはここにネストする) */
   resourceGroups?: ResourceGroupConfig[];
   /** グループに属さないリソース */
@@ -30,13 +32,14 @@ export interface ResourceConfig {
   name: string;
   /** リソース種類 (staff / seat / room など) */
   type: string;
-  /** 営業時間・出勤時間 */
-  availableHours?: {
-    start: string;
-    end: string;
-  };
+  /** 営業時間・出勤時間 (単一 or 複数時間帯) */
+  availableHours?:
+    | { start: string; end: string }
+    | { start: string; end: string }[];
   /** 営業日・出勤日 (0=日, 1=月, ..., 6=土) */
   availableDays?: number[];
+  /** 同時予約受付数 (デフォルト: 1) */
+  capacity?: number;
 }
 
 export interface RestrictionConfig {

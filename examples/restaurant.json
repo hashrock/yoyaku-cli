@@ -1,6 +1,7 @@
 {
   "name": "レストラン ビストロ花月",
   "description": "ランチ・ディナーの席予約",
+  "businessHours": { "start": "11:00", "end": "22:00" },
   "resourceGroups": [
     {
       "name": "テーブル席",
@@ -9,20 +10,29 @@
         {
           "name": "テーブル1 (2名)",
           "type": "seat",
-          "availableHours": { "start": "11:00", "end": "22:00" },
-          "availableDays": [0, 1, 2, 3, 4, 5, 6]
+          "availableHours": [
+            { "start": "11:00", "end": "14:30" },
+            { "start": "17:00", "end": "22:00" }
+          ],
+          "availableDays": [0, 1, 3, 4, 5, 6]
         },
         {
           "name": "テーブル2 (2名)",
           "type": "seat",
-          "availableHours": { "start": "11:00", "end": "22:00" },
-          "availableDays": [0, 1, 2, 3, 4, 5, 6]
+          "availableHours": [
+            { "start": "11:00", "end": "14:30" },
+            { "start": "17:00", "end": "22:00" }
+          ],
+          "availableDays": [0, 1, 3, 4, 5, 6]
         },
         {
           "name": "テーブル3 (4名)",
           "type": "seat",
-          "availableHours": { "start": "11:00", "end": "22:00" },
-          "availableDays": [0, 1, 2, 3, 4, 5, 6]
+          "availableHours": [
+            { "start": "11:00", "end": "14:30" },
+            { "start": "17:00", "end": "22:00" }
+          ],
+          "availableDays": [0, 1, 3, 4, 5, 6]
         }
       ]
     },
@@ -33,25 +43,25 @@
         {
           "name": "個室A (4名)",
           "type": "room",
-          "availableHours": { "start": "11:00", "end": "22:00" },
-          "availableDays": [0, 1, 2, 3, 4, 5, 6]
+          "availableHours": [
+            { "start": "11:00", "end": "14:30" },
+            { "start": "17:00", "end": "22:00" }
+          ],
+          "availableDays": [0, 1, 3, 4, 5, 6]
         },
         {
           "name": "個室B (8名)",
           "type": "room",
-          "availableHours": { "start": "11:00", "end": "22:00" },
-          "availableDays": [0, 1, 2, 3, 4, 5, 6]
+          "availableHours": [
+            { "start": "11:00", "end": "14:30" },
+            { "start": "17:00", "end": "22:00" }
+          ],
+          "availableDays": [0, 1, 3, 4, 5, 6]
         }
       ]
     }
   ],
   "restrictions": [
-    {
-      "name": "準備時間 (14:30-17:00)",
-      "expression": "reservation.startHour >= 14 && reservation.startHour < 17",
-      "type": "deny",
-      "combineMode": "and"
-    },
     {
       "name": "ラストオーダー21時",
       "expression": "reservation.startHour >= 21",
