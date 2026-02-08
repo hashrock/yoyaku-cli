@@ -6,6 +6,7 @@ import {
   createResourceGroupCommand,
 } from "./commands/resource.js";
 import { createRestrictionCommand } from "./commands/restriction.js";
+import { createScheduleCommand } from "./commands/schedule.js";
 import {
   createReserveCommand,
   createReservationListCommand,
@@ -25,6 +26,7 @@ program.addCommand(createProjectCommand());
 program.addCommand(createResourceCommand());
 program.addCommand(createResourceGroupCommand());
 program.addCommand(createRestrictionCommand());
+program.addCommand(createScheduleCommand());
 program.addCommand(createReserveCommand());
 program.addCommand(createReservationListCommand());
 program.addCommand(createAvailableCommand());

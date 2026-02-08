@@ -7,6 +7,8 @@ export const projects = sqliteTable("projects", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
   description: text("description"),
+  /** 営業時間 (JSON: { start: "09:00", end: "20:00" }) */
+  businessHours: text("business_hours"),
   createdAt: text("created_at")
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
@@ -35,7 +37,7 @@ export const resources = sqliteTable("resources", {
   groupId: integer("group_id").references(() => resourceGroups.id),
   name: text("name").notNull(),
   type: text("type").notNull(), // "staff" | "seat" | "room" etc.
-  /** 営業時間・出勤時間の範囲定義 (JSON: { start: "09:00", end: "18:00" }) */
+  /** 営業時間・出勤時間の範囲定義 (JSON: { start, end } または [{ start, end }, ...] の配列) */
   availableHours: text("available_hours"),
   /** 出勤日・営業日の定義 (JSON: [0,1,2,3,4] = 月〜金) */
   availableDays: text("available_days"),
@@ -71,6 +73,25 @@ export const restrictions = sqliteTable("restrictions", {
   validUntil: text("valid_until"),
   /** 繰り返し定義 (JSON: { type: "weekly", days: [1,2,3,4,5] }) */
   recurrence: text("recurrence"),
+  createdAt: text("created_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
+/**
+ * スケジュールオーバーライド - 日付指定でリソースの出勤/休みを上書き
+ */
+export const scheduleOverrides = sqliteTable("schedule_overrides", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  resourceId: integer("resource_id")
+    .notNull()
+    .references(() => resources.id),
+  /** 対象日 (YYYY-MM-DD) */
+  date: text("date").notNull(),
+  /** true=出勤, false=休み */
+  available: integer("available", { mode: "boolean" }).notNull(),
+  /** オーバーライド時の時間帯 (JSON: { start, end } または配列。nullならリソースのデフォルト時間) */
+  availableHours: text("available_hours"),
   createdAt: text("created_at")
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
