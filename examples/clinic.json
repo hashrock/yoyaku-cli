@@ -1,6 +1,7 @@
 {
   "name": "さくら内科クリニック",
   "description": "医師指定の外来診察予約",
+  "businessHours": { "start": "09:00", "end": "17:00" },
   "resourceGroups": [
     {
       "name": "内科医",
@@ -9,13 +10,19 @@
         {
           "name": "山田 太郎 先生",
           "type": "staff",
-          "availableHours": { "start": "09:00", "end": "17:00" },
+          "availableHours": [
+            { "start": "09:00", "end": "12:00" },
+            { "start": "14:00", "end": "17:00" }
+          ],
           "availableDays": [1, 2, 3, 4, 5]
         },
         {
           "name": "高橋 花子 先生",
           "type": "staff",
-          "availableHours": { "start": "09:00", "end": "17:00" },
+          "availableHours": [
+            { "start": "09:00", "end": "12:00" },
+            { "start": "14:00", "end": "17:00" }
+          ],
           "availableDays": [1, 3, 5]
         }
       ]
@@ -27,24 +34,25 @@
         {
           "name": "診察室1",
           "type": "room",
-          "availableHours": { "start": "09:00", "end": "17:00" },
+          "availableHours": [
+            { "start": "09:00", "end": "12:00" },
+            { "start": "14:00", "end": "17:00" }
+          ],
           "availableDays": [1, 2, 3, 4, 5]
         },
         {
           "name": "診察室2",
           "type": "room",
-          "availableHours": { "start": "09:00", "end": "17:00" },
+          "availableHours": [
+            { "start": "09:00", "end": "12:00" },
+            { "start": "14:00", "end": "17:00" }
+          ],
           "availableDays": [1, 2, 3, 4, 5]
         }
       ]
     }
   ],
   "restrictions": [
-    {
-      "name": "昼休み (12:00-14:00)",
-      "expression": "reservation.startHour >= 12 && reservation.startHour < 14",
-      "type": "deny"
-    },
     {
       "name": "最終受付16:30まで",
       "expression": "reservation.startHour >= 16 && reservation.startMinute >= 30",

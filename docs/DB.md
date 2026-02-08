@@ -13,7 +13,7 @@ yoyaku-cli は SQLite をデータベースとして使用し、Drizzle ORM で�
 ## テーブル一覧
 
 ```
-projects ─┬─ resource_groups ── resources
+projects ─┬─ resource_groups ── resources ── schedule_overrides
            ├─ resources
            ├─ restrictions
            └─ reservations
@@ -32,7 +32,16 @@ projects ─┬─ resource_groups ── resources
 | id | INTEGER | PRIMARY KEY, AUTOINCREMENT | |
 | name | TEXT | NOT NULL | プロジェクト名 |
 | description | TEXT | | 説明 |
+| business_hours | TEXT | | 営業時間（JSON） |
 | created_at | TEXT | NOT NULL | 作成日時（ISO 8601） |
+
+### business_hours の形式
+
+プロジェクトレベルのデフォルト営業時間を指定します。リソースに個別の `available_hours` が未設定の場合、この値が使用されます。
+
+```json
+{ "start": "09:00", "end": "20:00" }
+```
 
 **保存例:**
 
@@ -41,6 +50,7 @@ projects ─┬─ resource_groups ── resources
   "id": 1,
   "name": "ヘアサロンABC",
   "description": "渋谷店",
+  "business_hours": "{\"start\":\"09:00\",\"end\":\"20:00\"}",
   "created_at": "2026-02-08T10:00:00.000Z"
 }
 ```
@@ -84,14 +94,26 @@ projects ─┬─ resource_groups ── resources
 | type | TEXT | NOT NULL | 種別（`"staff"`, `"seat"`, `"room"` など） |
 | available_hours | TEXT | | 営業時間（JSON） |
 | available_days | TEXT | | 営業日（JSON） |
+| capacity | INTEGER | NOT NULL, DEFAULT `1` | 同時予約受付数 |
 | created_at | TEXT | NOT NULL | 作成日時（ISO 8601） |
 
 ### available_hours の形式
 
-営業時間・出勤時間の範囲を `HH:MM` 形式で指定します。
+営業時間・出勤時間の範囲を `HH:MM` 形式で指定します。単一の時間帯または複数の時間帯（休憩時間を挟む場合）をサポートします。
+
+**単一の時間帯:**
 
 ```json
 { "start": "09:00", "end": "18:00" }
+```
+
+**複数の時間帯（配列）:**
+
+```json
+[
+  { "start": "09:00", "end": "12:00" },
+  { "start": "13:00", "end": "18:00" }
+]
 ```
 
 ### available_days の形式
@@ -104,6 +126,10 @@ projects ─┬─ resource_groups ── resources
 
 上記は月曜〜金曜を表します。
 
+### capacity
+
+同時に受け付けられる予約数です。デフォルトは `1` です。例えば `capacity: 3` の場合、同じ時間帯に3件まで予約を受け付けます。
+
 ### 保存例
 
 ```json
@@ -115,11 +141,73 @@ projects ─┬─ resource_groups ── resources
   "type": "staff",
   "available_hours": "{\"start\":\"09:00\",\"end\":\"18:00\"}",
   "available_days": "[1,2,3,4,5]",
+  "capacity": 1,
+  "created_at": "2026-02-08T10:00:00.000Z"
+}
+```
+
+**複数時間帯の保存例:**
+
+```json
+{
+  "id": 2,
+  "project_id": 1,
+  "group_id": null,
+  "name": "テーブルA",
+  "type": "seat",
+  "available_hours": "[{\"start\":\"11:00\",\"end\":\"14:00\"},{\"start\":\"17:00\",\"end\":\"22:00\"}]",
+  "available_days": "[1,2,3,4,5,6]",
+  "capacity": 3,
   "created_at": "2026-02-08T10:00:00.000Z"
 }
 ```
 
 > `available_hours` と `available_days` は TEXT カラムに JSON 文字列として格納されます。
+
+---
+
+## schedule_overrides（スケジュールオーバーライド）
+
+日付指定でリソースの出勤/休みを上書きします。通常の `available_hours` / `available_days` のデフォルトスケジュールとは別に、特定日の変更を管理します。
+
+| カラム | 型 | 制約 | 説明 |
+|--------|------|------|------|
+| id | INTEGER | PRIMARY KEY, AUTOINCREMENT | |
+| resource_id | INTEGER | NOT NULL, FK → resources.id | 対象リソース |
+| date | TEXT | NOT NULL | 対象日（`YYYY-MM-DD`） |
+| available | INTEGER (BOOLEAN) | NOT NULL | `1`=出勤, `0`=休み |
+| available_hours | TEXT | | オーバーライド時の時間帯（JSON） |
+| created_at | TEXT | NOT NULL | 作成日時（ISO 8601） |
+
+### available_hours の形式
+
+リソースの `available_hours` と同じ形式です。`null` の場合はリソースのデフォルト時間が使用されます。
+
+**保存例:**
+
+```json
+{
+  "id": 1,
+  "resource_id": 1,
+  "date": "2026-02-15",
+  "available": 1,
+  "available_hours": "{\"start\":\"13:00\",\"end\":\"20:00\"}",
+  "created_at": "2026-02-08T10:00:00.000Z"
+}
+```
+
+**休み指定の例:**
+
+```json
+{
+  "id": 2,
+  "resource_id": 1,
+  "date": "2026-02-22",
+  "available": 0,
+  "available_hours": null,
+  "created_at": "2026-02-08T10:00:00.000Z"
+}
+```
 
 ---
 
@@ -177,6 +265,7 @@ CEL（Common Expression Language）式で予約の制約を定義します。
 | `resource.type` | string | リソース種別 |
 | `resource.name` | string | リソース名 |
 | `resource.group` | string | 所属グループ名 |
+| `resource.capacity` | number | リソースの定員 |
 | `currentBookings` | number | 既存予約数 |
 
 ### 保存例
@@ -213,6 +302,16 @@ CEL（Common Expression Language）式で予約の制約を定義します。
 | status | TEXT | NOT NULL, DEFAULT `"confirmed"` | 予約状態 |
 | created_at | TEXT | NOT NULL | 作成日時（ISO 8601） |
 
+### status の値
+
+| 値 | 説明 |
+|-----|------|
+| `"confirmed"` | 確定済み |
+| `"pending"` | 仮予約（承認待ち） |
+| `"rejected"` | 拒否済み |
+
+仮予約（`pending`）は空き枠計算に影響しません。`approve` で承認すると `confirmed` に変更され、`reject` で拒否すると `rejected` に変更されます。
+
 ### 時刻・日付の形式
 
 | フィールド | 形式 | 例 |
@@ -237,6 +336,22 @@ CEL（Common Expression Language）式で予約の制約を定義します。
 }
 ```
 
+**仮予約の保存例:**
+
+```json
+{
+  "id": 2,
+  "project_id": 1,
+  "resource_id": 1,
+  "email": "guest@example.com",
+  "start_time": "14:00",
+  "end_time": "15:00",
+  "date": "2026-02-09",
+  "status": "pending",
+  "created_at": "2026-02-08T10:30:00.000Z"
+}
+```
+
 ---
 
 ## ER図
@@ -247,6 +362,8 @@ projects
   ├── 1:N ── resource_groups
   |              |
   |              └── 1:N ── resources (group_id)
+  |                            |
+  |                            └── 1:N ── schedule_overrides (resource_id)
   |
   ├── 1:N ── resources (project_id)
   |

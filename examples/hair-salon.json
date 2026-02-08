@@ -1,6 +1,7 @@
 {
   "name": "ヘアサロン SAKURA",
   "description": "スタイリスト指名制の美容院予約",
+  "businessHours": { "start": "09:00", "end": "20:00" },
   "resourceGroups": [
     {
       "name": "スタイリスト",
@@ -21,7 +22,10 @@
         {
           "name": "佐藤 あかり",
           "type": "staff",
-          "availableHours": { "start": "09:00", "end": "18:00" },
+          "availableHours": [
+            { "start": "09:00", "end": "12:00" },
+            { "start": "13:00", "end": "18:00" }
+          ],
           "availableDays": [1, 2, 3, 5, 6]
         }
       ]
