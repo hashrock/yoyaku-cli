@@ -1,6 +1,7 @@
 import { Command } from "commander";
 import { initializeDb, schema } from "../db/index.js";
 import { eq, and } from "drizzle-orm";
+import { parseHoursOption, formatHours } from "../lib/schedule-utils.js";
 
 export function createScheduleCommand(): Command {
   const cmd = new Command("schedule").description(
@@ -30,20 +31,9 @@ export function createScheduleCommand(): Command {
         const resourceId = Number(opts.resource);
 
         const available = !opts.off;
-        let availableHours: string | null = null;
-        if (opts.hours) {
-          const segments = opts.hours.split(",");
-          if (segments.length === 1) {
-            const [start, end] = segments[0].split("-");
-            availableHours = JSON.stringify({ start, end });
-          } else {
-            const ranges = segments.map((seg) => {
-              const [start, end] = seg.split("-");
-              return { start, end };
-            });
-            availableHours = JSON.stringify(ranges);
-          }
-        }
+        const availableHours = opts.hours
+          ? parseHoursOption(opts.hours)
+          : null;
 
         const result = db
           .insert(schema.scheduleOverrides)
@@ -85,17 +75,9 @@ export function createScheduleCommand(): Command {
       console.log("--\t----\t\t----\t----");
       for (const o of overrides) {
         const status = o.available ? "出勤" : "休み";
-        let hoursStr = "-";
-        if (o.availableHours) {
-          const hours = JSON.parse(o.availableHours);
-          if (Array.isArray(hours)) {
-            hoursStr = hours
-              .map((h: { start: string; end: string }) => `${h.start}-${h.end}`)
-              .join(",");
-          } else {
-            hoursStr = `${hours.start}-${hours.end}`;
-          }
-        }
+        const hoursStr = o.availableHours
+          ? formatHours(o.availableHours)
+          : "-";
         console.log(`${o.id}\t${o.date}\t${status}\t${hoursStr}`);
       }
     });

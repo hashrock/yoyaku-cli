@@ -4,6 +4,7 @@ import { resolve } from "path";
 import { initializeDb, schema } from "../db/index.js";
 import { eq } from "drizzle-orm";
 import type { ProjectConfig } from "../types/project-config.js";
+import { parseHoursOption } from "../lib/schedule-utils.js";
 
 export function createProjectCommand(): Command {
   const cmd = new Command("project").description("プロジェクト管理");
@@ -21,11 +22,9 @@ export function createProjectCommand(): Command {
       (name: string, opts: { description?: string; hours?: string }) => {
         const db = initializeDb();
 
-        let businessHours: string | null = null;
-        if (opts.hours) {
-          const [start, end] = opts.hours.split("-");
-          businessHours = JSON.stringify({ start, end });
-        }
+        const businessHours = opts.hours
+          ? parseHoursOption(opts.hours)
+          : null;
 
         const result = db
           .insert(schema.projects)

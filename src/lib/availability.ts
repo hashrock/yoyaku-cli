@@ -2,15 +2,15 @@ import { eq, and } from "drizzle-orm";
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import * as schema from "../db/schema.js";
 import { evaluateCel, type CelContext } from "./cel.js";
+import {
+  parseAvailableHours,
+  parseAvailableDays,
+  type TimeRange,
+} from "./schedule-utils.js";
 
 interface TimeSlot {
   start: string; // "HH:MM"
   end: string; // "HH:MM"
-}
-
-interface TimeRange {
-  start: string;
-  end: string;
 }
 
 interface AvailableSlot extends TimeSlot {
@@ -32,18 +32,6 @@ function minutesToTime(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
-/**
- * availableHours JSON を TimeRange[] に正規化する
- * 単一オブジェクト { start, end } も配列 [{ start, end }, ...] も受け付ける
- */
-function parseAvailableHours(json: string): TimeRange[] {
-  const parsed = JSON.parse(json);
-  if (Array.isArray(parsed)) {
-    return parsed as TimeRange[];
-  }
-  return [parsed as TimeRange];
 }
 
 /**
@@ -191,7 +179,7 @@ export function getAvailableSlots(
       } else {
         // オーバーライドなし: 通常の曜日チェック
         if (resource.availableDays) {
-          const days = JSON.parse(resource.availableDays) as number[];
+          const days = parseAvailableDays(resource.availableDays);
           if (!days.includes(dayOfWeek)) {
             continue; // この曜日は営業外
           }

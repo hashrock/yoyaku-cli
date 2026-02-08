@@ -1,6 +1,12 @@
 import { Command } from "commander";
 import { initializeDb, schema } from "../db/index.js";
 import { eq } from "drizzle-orm";
+import {
+  parseHoursOption,
+  parseDaysOption,
+  formatHours,
+  formatDays,
+} from "../lib/schedule-utils.js";
 
 export function createResourceCommand(): Command {
   const cmd = new Command("resource").description("リソース管理（従業員・席など）");
@@ -35,27 +41,12 @@ export function createResourceCommand(): Command {
       ) => {
         const db = initializeDb();
 
-        let availableHours: string | null = null;
-        if (opts.hours) {
-          const segments = opts.hours.split(",");
-          if (segments.length === 1) {
-            const [start, end] = segments[0].split("-");
-            availableHours = JSON.stringify({ start, end });
-          } else {
-            const ranges = segments.map((seg) => {
-              const [start, end] = seg.split("-");
-              return { start, end };
-            });
-            availableHours = JSON.stringify(ranges);
-          }
-        }
-
-        let availableDays: string | null = null;
-        if (opts.days) {
-          availableDays = JSON.stringify(
-            opts.days.split(",").map(Number),
-          );
-        }
+        const availableHours = opts.hours
+          ? parseHoursOption(opts.hours)
+          : null;
+        const availableDays = opts.days
+          ? parseDaysOption(opts.days)
+          : null;
 
         const result = db
           .insert(schema.resources)
@@ -95,25 +86,11 @@ export function createResourceCommand(): Command {
       console.log("ID\t名前\t\t種類\t定員\t営業時間\t\t営業日");
       console.log("--\t----\t\t----\t----\t--------\t\t------");
       for (const r of resources) {
-        const hours = r.availableHours
-          ? JSON.parse(r.availableHours)
-          : null;
-        const days = r.availableDays
-          ? JSON.parse(r.availableDays)
-          : null;
-        let hoursStr: string;
-        if (!hours) {
-          hoursStr = "デフォルト";
-        } else if (Array.isArray(hours)) {
-          hoursStr = hours
-            .map((h: { start: string; end: string }) => `${h.start}-${h.end}`)
-            .join(",");
-        } else {
-          hoursStr = `${hours.start}-${hours.end}`;
-        }
-        const dayNames = ["日", "月", "火", "水", "木", "金", "土"];
-        const daysStr = days
-          ? (days as number[]).map((d: number) => dayNames[d]).join(",")
+        const hoursStr = r.availableHours
+          ? formatHours(r.availableHours)
+          : "デフォルト";
+        const daysStr = r.availableDays
+          ? formatDays(r.availableDays)
           : "全日";
         console.log(
           `${r.id}\t${r.name}\t\t${r.type}\t${r.capacity}\t${hoursStr}\t\t${daysStr}`,
