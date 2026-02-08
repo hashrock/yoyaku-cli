@@ -70,9 +70,17 @@ export function initializeDb(dbPath?: string) {
       type TEXT NOT NULL,
       available_hours TEXT,
       available_days TEXT,
+      capacity INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL
     )
   `);
+
+  // マイグレーション: 既存DBにcapacityカラムを追加
+  try {
+    db.run(sql`ALTER TABLE resources ADD COLUMN capacity INTEGER NOT NULL DEFAULT 1`);
+  } catch {
+    // カラムが既に存在する場合は無視
+  }
 
   db.run(sql`
     CREATE TABLE IF NOT EXISTS restrictions (

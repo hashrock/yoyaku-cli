@@ -13,6 +13,7 @@ export function createReserveCommand(): Command {
     .argument("<end>", "終了時刻 (HH:MM)")
     .option("-d, --date <date>", "予約日 (YYYY-MM-DD)")
     .option("-r, --resource <id>", "リソースID")
+    .option("--pending", "仮予約として登録（承認が必要）")
     .action(
       (
         email: string,
@@ -22,6 +23,7 @@ export function createReserveCommand(): Command {
           project: string;
           date?: string;
           resource?: string;
+          pending?: boolean;
         },
       ) => {
         const db = initializeDb();
@@ -47,7 +49,7 @@ export function createReserveCommand(): Command {
           process.exit(1);
         }
 
-        // 既存予約との重複チェック
+        // 既存予約との重複チェック（confirmedのみ対象）
         const existingReservations = db
           .select()
           .from(schema.reservations)
@@ -67,7 +69,21 @@ export function createReserveCommand(): Command {
 
         const resourceId = opts.resource ? Number(opts.resource) : null;
 
-        const hasConflict = existingReservations.some((r) => {
+        // リソースのcapacityを取得
+        let capacity = 1;
+        if (resourceId !== null) {
+          const resource = db
+            .select()
+            .from(schema.resources)
+            .where(eq(schema.resources.id, resourceId))
+            .get();
+          if (resource) {
+            capacity = resource.capacity;
+          }
+        }
+
+        // 重複数をカウントし、capacity超過をチェック
+        const overlappingCount = existingReservations.filter((r) => {
           if (resourceId !== null && r.resourceId !== resourceId) return false;
           const rStart =
             Number(r.startTime.split(":")[0]) * 60 +
@@ -76,12 +92,14 @@ export function createReserveCommand(): Command {
             Number(r.endTime.split(":")[0]) * 60 +
             Number(r.endTime.split(":")[1]);
           return startMinutes < rEnd && endMinutes > rStart;
-        });
+        }).length;
 
-        if (hasConflict) {
-          console.error("指定された時間帯は既に予約が入っています");
+        if (overlappingCount >= capacity) {
+          console.error("指定された時間帯は予約が埋まっています");
           process.exit(1);
         }
+
+        const status = opts.pending ? "pending" : "confirmed";
 
         const result = db
           .insert(schema.reservations)
@@ -92,13 +110,14 @@ export function createReserveCommand(): Command {
             startTime: start,
             endTime: end,
             date,
-            status: "confirmed",
+            status,
           })
           .returning()
           .get();
 
+        const statusLabel = status === "pending" ? "（仮予約）" : "";
         console.log(
-          `予約を登録しました: ID=${result.id}, ${date} ${start}-${end}, ${email}`,
+          `予約を登録しました${statusLabel}: ID=${result.id}, ${date} ${start}-${end}, ${email}`,
         );
       },
     );
@@ -184,6 +203,136 @@ export function createAvailableCommand(): Command {
         }
       },
     );
+
+  return cmd;
+}
+
+export function createApproveCommand(): Command {
+  const cmd = new Command("approve").description("仮予約を承認する");
+
+  cmd.argument("<id>", "予約ID").action((id: string) => {
+    const db = initializeDb();
+    const reservationId = Number(id);
+
+    const reservation = db
+      .select()
+      .from(schema.reservations)
+      .where(eq(schema.reservations.id, reservationId))
+      .get();
+
+    if (!reservation) {
+      console.error(`予約が見つかりません: ID=${id}`);
+      process.exit(1);
+    }
+
+    if (reservation.status !== "pending") {
+      console.error(
+        `この予約は仮予約ではありません（現在のステータス: ${reservation.status}）`,
+      );
+      process.exit(1);
+    }
+
+    // 承認時にも重複チェック（仮予約の間に他の予約が入っている可能性）
+    const existingReservations = db
+      .select()
+      .from(schema.reservations)
+      .where(
+        and(
+          eq(schema.reservations.projectId, reservation.projectId),
+          eq(schema.reservations.date, reservation.date),
+          eq(schema.reservations.status, "confirmed"),
+        ),
+      )
+      .all();
+
+    const startMinutes =
+      Number(reservation.startTime.split(":")[0]) * 60 +
+      Number(reservation.startTime.split(":")[1]);
+    const endMinutes =
+      Number(reservation.endTime.split(":")[0]) * 60 +
+      Number(reservation.endTime.split(":")[1]);
+
+    let capacity = 1;
+    if (reservation.resourceId !== null) {
+      const resource = db
+        .select()
+        .from(schema.resources)
+        .where(eq(schema.resources.id, reservation.resourceId))
+        .get();
+      if (resource) {
+        capacity = resource.capacity;
+      }
+    }
+
+    const overlappingCount = existingReservations.filter((r) => {
+      if (
+        reservation.resourceId !== null &&
+        r.resourceId !== reservation.resourceId
+      )
+        return false;
+      const rStart =
+        Number(r.startTime.split(":")[0]) * 60 +
+        Number(r.startTime.split(":")[1]);
+      const rEnd =
+        Number(r.endTime.split(":")[0]) * 60 +
+        Number(r.endTime.split(":")[1]);
+      return startMinutes < rEnd && endMinutes > rStart;
+    }).length;
+
+    if (overlappingCount >= capacity) {
+      console.error(
+        "この時間帯は既に予約が埋まっているため承認できません",
+      );
+      process.exit(1);
+    }
+
+    db.update(schema.reservations)
+      .set({ status: "confirmed" })
+      .where(eq(schema.reservations.id, reservationId))
+      .run();
+
+    console.log(
+      `予約を承認しました: ID=${reservationId}, ${reservation.date} ${reservation.startTime}-${reservation.endTime}`,
+    );
+  });
+
+  return cmd;
+}
+
+export function createRejectCommand(): Command {
+  const cmd = new Command("reject").description("仮予約を拒否する");
+
+  cmd.argument("<id>", "予約ID").action((id: string) => {
+    const db = initializeDb();
+    const reservationId = Number(id);
+
+    const reservation = db
+      .select()
+      .from(schema.reservations)
+      .where(eq(schema.reservations.id, reservationId))
+      .get();
+
+    if (!reservation) {
+      console.error(`予約が見つかりません: ID=${id}`);
+      process.exit(1);
+    }
+
+    if (reservation.status !== "pending") {
+      console.error(
+        `この予約は仮予約ではありません（現在のステータス: ${reservation.status}）`,
+      );
+      process.exit(1);
+    }
+
+    db.update(schema.reservations)
+      .set({ status: "rejected" })
+      .where(eq(schema.reservations.id, reservationId))
+      .run();
+
+    console.log(
+      `予約を拒否しました: ID=${reservationId}, ${reservation.date} ${reservation.startTime}-${reservation.endTime}`,
+    );
+  });
 
   return cmd;
 }

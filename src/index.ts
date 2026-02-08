@@ -11,6 +11,8 @@ import {
   createReserveCommand,
   createReservationListCommand,
   createAvailableCommand,
+  createApproveCommand,
+  createRejectCommand,
 } from "./commands/reserve.js";
 
 const program = new Command();
@@ -28,5 +30,7 @@ program.addCommand(createScheduleCommand());
 program.addCommand(createReserveCommand());
 program.addCommand(createReservationListCommand());
 program.addCommand(createAvailableCommand());
+program.addCommand(createApproveCommand());
+program.addCommand(createRejectCommand());
 
 program.parse();

@@ -41,6 +41,8 @@ export const resources = sqliteTable("resources", {
   availableHours: text("available_hours"),
   /** 出勤日・営業日の定義 (JSON: [0,1,2,3,4] = 月〜金) */
   availableDays: text("available_days"),
+  /** 同時予約受付数 (デフォルト: 1) */
+  capacity: integer("capacity").notNull().default(1),
   createdAt: text("created_at")
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
