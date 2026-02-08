@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { initializeDb, schema } from "../src/db/index.js";
+import { initializeDb } from "../src/infrastructure/database/connection.js";
+import * as schema from "../src/infrastructure/database/schema.js";
 import { eq, and } from "drizzle-orm";
 import { unlinkSync } from "fs";
 import { resolve } from "path";

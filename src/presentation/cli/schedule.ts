@@ -1,8 +1,7 @@
 import { Command } from "commander";
-import { initializeDb, schema } from "../db/index.js";
-import { eq, and } from "drizzle-orm";
+import type { Container } from "./container.js";
 
-export function createScheduleCommand(): Command {
+export function createScheduleCommand(container: Container): Command {
   const cmd = new Command("schedule").description(
     "スケジュールオーバーライド管理（日付指定の出勤/休み）",
   );
@@ -26,10 +25,9 @@ export function createScheduleCommand(): Command {
           off?: boolean;
         },
       ) => {
-        const db = initializeDb();
         const resourceId = Number(opts.resource);
-
         const available = !opts.off;
+
         let availableHours: string | null = null;
         if (opts.hours) {
           const segments = opts.hours.split(",");
@@ -45,16 +43,12 @@ export function createScheduleCommand(): Command {
           }
         }
 
-        const result = db
-          .insert(schema.scheduleOverrides)
-          .values({
-            resourceId,
-            date,
-            available,
-            availableHours,
-          })
-          .returning()
-          .get();
+        const result = container.addScheduleOverride.execute({
+          resourceId,
+          date,
+          available,
+          availableHours,
+        });
 
         const label = available ? "出勤" : "休み";
         const hoursInfo = availableHours ? ` (${opts.hours})` : "";
@@ -69,14 +63,9 @@ export function createScheduleCommand(): Command {
     .description("スケジュールオーバーライド一覧を表示")
     .requiredOption("-r, --resource <id>", "リソースID")
     .action((opts: { resource: string }) => {
-      const db = initializeDb();
-      const overrides = db
-        .select()
-        .from(schema.scheduleOverrides)
-        .where(
-          eq(schema.scheduleOverrides.resourceId, Number(opts.resource)),
-        )
-        .all();
+      const overrides = container.listScheduleOverrides.execute(
+        Number(opts.resource),
+      );
       if (overrides.length === 0) {
         console.log("スケジュールオーバーライドはありません");
         return;
@@ -90,7 +79,9 @@ export function createScheduleCommand(): Command {
           const hours = JSON.parse(o.availableHours);
           if (Array.isArray(hours)) {
             hoursStr = hours
-              .map((h: { start: string; end: string }) => `${h.start}-${h.end}`)
+              .map(
+                (h: { start: string; end: string }) => `${h.start}-${h.end}`,
+              )
               .join(",");
           } else {
             hoursStr = `${hours.start}-${hours.end}`;
@@ -105,10 +96,7 @@ export function createScheduleCommand(): Command {
     .description("スケジュールオーバーライドを削除")
     .argument("<id>", "オーバーライドID")
     .action((id: string) => {
-      const db = initializeDb();
-      db.delete(schema.scheduleOverrides)
-        .where(eq(schema.scheduleOverrides.id, Number(id)))
-        .run();
+      container.removeScheduleOverride.execute(Number(id));
       console.log(`スケジュールオーバーライドを削除しました: ID=${id}`);
     });
 

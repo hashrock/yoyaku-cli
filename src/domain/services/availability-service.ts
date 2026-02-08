@@ -1,19 +1,18 @@
-import { eq, and } from "drizzle-orm";
-import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-import * as schema from "../db/schema.js";
-import { evaluateCel, type CelContext } from "./cel.js";
-
-interface TimeSlot {
-  start: string; // "HH:MM"
-  end: string; // "HH:MM"
-}
+import type { Project } from "../entities/project.js";
+import type { Resource, ResourceGroup } from "../entities/resource.js";
+import type { Reservation } from "../entities/reservation.js";
+import type { Restriction } from "../entities/restriction.js";
+import type { ScheduleOverride } from "../entities/schedule-override.js";
+import { evaluateCel, type CelContext } from "./cel-evaluator.js";
 
 interface TimeRange {
   start: string;
   end: string;
 }
 
-interface AvailableSlot extends TimeSlot {
+export interface AvailableSlot {
+  start: string;
+  end: string;
   resourceId: number | null;
   resourceName: string | null;
 }
@@ -34,10 +33,6 @@ function minutesToTime(minutes: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-/**
- * availableHours JSON を TimeRange[] に正規化する
- * 単一オブジェクト { start, end } も配列 [{ start, end }, ...] も受け付ける
- */
 function parseAvailableHours(json: string): TimeRange[] {
   const parsed = JSON.parse(json);
   if (Array.isArray(parsed)) {
@@ -47,23 +42,19 @@ function parseAvailableHours(json: string): TimeRange[] {
 }
 
 /**
- * 指定日の予約可能時間帯を取得する
+ * 指定日の予約可能時間帯を計算する（純粋なドメインロジック）
  */
-export function getAvailableSlots(
-  db: BetterSQLite3Database<typeof schema>,
-  projectId: number,
+export function calculateAvailableSlots(
+  project: Project | undefined,
+  resources: Resource[],
+  reservations: Reservation[],
+  restrictions: Restriction[],
+  overrides: ScheduleOverride[],
+  groups: ResourceGroup[],
   date: string,
   durationMinutes: number = 60,
   slotIntervalMinutes: number = 30,
 ): AvailableSlot[] {
-  // プロジェクト取得（営業時間のため）
-  const project = db
-    .select()
-    .from(schema.projects)
-    .where(eq(schema.projects.id, projectId))
-    .get();
-
-  // プロジェクトレベルのデフォルト営業時間
   let defaultStart = 9 * 60;
   let defaultEnd = 18 * 60;
   if (project?.businessHours) {
@@ -72,45 +63,10 @@ export function getAvailableSlots(
     defaultEnd = timeToMinutes(bh.end);
   }
 
-  // リソース取得
-  const resources = db
-    .select()
-    .from(schema.resources)
-    .where(eq(schema.resources.projectId, projectId))
-    .all();
-
-  // 既存予約取得（confirmedのみ）
-  const existingReservations = db
-    .select()
-    .from(schema.reservations)
-    .where(
-      and(
-        eq(schema.reservations.projectId, projectId),
-        eq(schema.reservations.date, date),
-        eq(schema.reservations.status, "confirmed"),
-      ),
-    )
-    .all();
-
-  // 制約取得
-  const restrictions = db
-    .select()
-    .from(schema.restrictions)
-    .where(eq(schema.restrictions.projectId, projectId))
-    .all();
-
-  // スケジュールオーバーライド取得
-  const overrides = db
-    .select()
-    .from(schema.scheduleOverrides)
-    .where(eq(schema.scheduleOverrides.date, date))
-    .all();
-
   const dayOfWeek = new Date(date).getDay();
   const availableSlots: AvailableSlot[] = [];
 
   if (resources.length === 0) {
-    // リソースがない場合はプロジェクト営業時間をデフォルトとする
     for (
       let start = defaultStart;
       start + durationMinutes <= defaultEnd;
@@ -119,15 +75,13 @@ export function getAvailableSlots(
       const slotStart = minutesToTime(start);
       const slotEnd = minutesToTime(start + durationMinutes);
 
-      // 既存予約との重複チェック
-      const hasConflict = existingReservations.some((r) => {
+      const hasConflict = reservations.some((r) => {
         const rStart = timeToMinutes(r.startTime);
         const rEnd = timeToMinutes(r.endTime);
         return start < rEnd && start + durationMinutes > rStart;
       });
 
       if (!hasConflict) {
-        // 制約チェック
         const celContext: CelContext = {
           reservation: {
             startHour: parseTime(slotStart).hour,
@@ -137,7 +91,7 @@ export function getAvailableSlots(
             dayOfWeek,
             date,
           },
-          currentBookings: existingReservations.length,
+          currentBookings: reservations.length,
         };
 
         const denied = restrictions.some((r) => {
@@ -158,20 +112,15 @@ export function getAvailableSlots(
       }
     }
   } else {
-    // 各リソースについて利用可能時間帯を計算
     for (const resource of resources) {
-      // スケジュールオーバーライドの確認
       const override = overrides.find((o) => o.resourceId === resource.id);
 
       let timeRanges: { startMinutes: number; endMinutes: number }[];
 
       if (override) {
-        // オーバーライドが存在する場合
         if (!override.available) {
-          // 休み指定 → このリソースはスキップ
           continue;
         }
-        // 出勤オーバーライド: オーバーライドの時間帯を使用
         if (override.availableHours) {
           const ranges = parseAvailableHours(override.availableHours);
           timeRanges = ranges.map((r) => ({
@@ -179,7 +128,6 @@ export function getAvailableSlots(
             endMinutes: timeToMinutes(r.end),
           }));
         } else if (resource.availableHours) {
-          // オーバーライドに時間指定がなければリソースのデフォルト
           const ranges = parseAvailableHours(resource.availableHours);
           timeRanges = ranges.map((r) => ({
             startMinutes: timeToMinutes(r.start),
@@ -189,11 +137,10 @@ export function getAvailableSlots(
           timeRanges = [{ startMinutes: defaultStart, endMinutes: defaultEnd }];
         }
       } else {
-        // オーバーライドなし: 通常の曜日チェック
         if (resource.availableDays) {
           const days = JSON.parse(resource.availableDays) as number[];
           if (!days.includes(dayOfWeek)) {
-            continue; // この曜日は営業外
+            continue;
           }
         }
 
@@ -208,20 +155,12 @@ export function getAvailableSlots(
         }
       }
 
-      // リソースグループ名取得
-      let groupName: string | undefined;
-      if (resource.groupId) {
-        const group = db
-          .select()
-          .from(schema.resourceGroups)
-          .where(eq(schema.resourceGroups.id, resource.groupId))
-          .get();
-        groupName = group?.name;
-      }
+      const groupName = resource.groupId
+        ? groups.find((g) => g.id === resource.groupId)?.name
+        : undefined;
 
       const capacity = resource.capacity;
 
-      // 各時間帯範囲についてスロットを生成
       for (const range of timeRanges) {
         for (
           let start = range.startMinutes;
@@ -231,8 +170,7 @@ export function getAvailableSlots(
           const slotStart = minutesToTime(start);
           const slotEnd = minutesToTime(start + durationMinutes);
 
-          // このリソースの既存予約との重複数をカウント
-          const overlappingCount = existingReservations.filter((r) => {
+          const overlappingCount = reservations.filter((r) => {
             if (r.resourceId !== resource.id) return false;
             const rStart = timeToMinutes(r.startTime);
             const rEnd = timeToMinutes(r.endTime);
@@ -255,7 +193,7 @@ export function getAvailableSlots(
                 dayOfWeek,
                 date,
               },
-              currentBookings: existingReservations.filter(
+              currentBookings: reservations.filter(
                 (r) => r.resourceId === resource.id,
               ).length,
             };

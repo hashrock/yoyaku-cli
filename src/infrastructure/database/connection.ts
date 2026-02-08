@@ -34,7 +34,6 @@ export function initializeDb(dbPath?: string) {
 
   const db = drizzle(sqlite, { schema });
 
-  // Create tables if they don't exist
   db.run(sql`
     CREATE TABLE IF NOT EXISTS projects (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -45,7 +44,6 @@ export function initializeDb(dbPath?: string) {
     )
   `);
 
-  // マイグレーション: 既存テーブルに business_hours カラムがなければ追加
   try {
     db.run(sql`ALTER TABLE projects ADD COLUMN business_hours TEXT`);
   } catch {
@@ -75,7 +73,6 @@ export function initializeDb(dbPath?: string) {
     )
   `);
 
-  // マイグレーション: 既存DBにcapacityカラムを追加
   try {
     db.run(sql`ALTER TABLE resources ADD COLUMN capacity INTEGER NOT NULL DEFAULT 1`);
   } catch {
