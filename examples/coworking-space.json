@@ -1,0 +1,74 @@
+{
+  "name": "コワーキングスペース Hub",
+  "description": "デスク・会議室の時間貸し予約",
+  "resourceGroups": [
+    {
+      "name": "ホットデスク",
+      "description": "フリーアドレス席",
+      "resources": [
+        {
+          "name": "デスクA-1",
+          "type": "seat",
+          "availableHours": { "start": "08:00", "end": "22:00" },
+          "availableDays": [1, 2, 3, 4, 5]
+        },
+        {
+          "name": "デスクA-2",
+          "type": "seat",
+          "availableHours": { "start": "08:00", "end": "22:00" },
+          "availableDays": [1, 2, 3, 4, 5]
+        },
+        {
+          "name": "デスクA-3",
+          "type": "seat",
+          "availableHours": { "start": "08:00", "end": "22:00" },
+          "availableDays": [1, 2, 3, 4, 5]
+        }
+      ]
+    },
+    {
+      "name": "個室ブース",
+      "description": "Web会議・集中作業用",
+      "resources": [
+        {
+          "name": "ブース1",
+          "type": "room",
+          "availableHours": { "start": "08:00", "end": "22:00" },
+          "availableDays": [1, 2, 3, 4, 5, 6]
+        },
+        {
+          "name": "ブース2",
+          "type": "room",
+          "availableHours": { "start": "08:00", "end": "22:00" },
+          "availableDays": [1, 2, 3, 4, 5, 6]
+        }
+      ]
+    },
+    {
+      "name": "ミーティングルーム",
+      "description": "6〜10名用会議室",
+      "resources": [
+        {
+          "name": "ミーティングルームA (6名)",
+          "type": "room",
+          "availableHours": { "start": "09:00", "end": "21:00" },
+          "availableDays": [1, 2, 3, 4, 5, 6]
+        }
+      ]
+    }
+  ],
+  "restrictions": [
+    {
+      "name": "ミーティングルーム1日1回制限",
+      "expression": "resource.type == 'room' && currentBookings >= 1",
+      "type": "deny",
+      "combineMode": "and"
+    },
+    {
+      "name": "土曜は午前のみ",
+      "expression": "reservation.dayOfWeek == 6 && reservation.startHour >= 13",
+      "type": "deny",
+      "recurrence": { "type": "weekly", "days": [6] }
+    }
+  ]
+}

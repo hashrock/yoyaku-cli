@@ -1,0 +1,67 @@
+{
+  "name": "レストラン ビストロ花月",
+  "description": "ランチ・ディナーの席予約",
+  "resourceGroups": [
+    {
+      "name": "テーブル席",
+      "description": "2〜4名用テーブル",
+      "resources": [
+        {
+          "name": "テーブル1 (2名)",
+          "type": "seat",
+          "availableHours": { "start": "11:00", "end": "22:00" },
+          "availableDays": [0, 1, 2, 3, 4, 5, 6]
+        },
+        {
+          "name": "テーブル2 (2名)",
+          "type": "seat",
+          "availableHours": { "start": "11:00", "end": "22:00" },
+          "availableDays": [0, 1, 2, 3, 4, 5, 6]
+        },
+        {
+          "name": "テーブル3 (4名)",
+          "type": "seat",
+          "availableHours": { "start": "11:00", "end": "22:00" },
+          "availableDays": [0, 1, 2, 3, 4, 5, 6]
+        }
+      ]
+    },
+    {
+      "name": "個室",
+      "description": "4〜8名用個室",
+      "resources": [
+        {
+          "name": "個室A (4名)",
+          "type": "room",
+          "availableHours": { "start": "11:00", "end": "22:00" },
+          "availableDays": [0, 1, 2, 3, 4, 5, 6]
+        },
+        {
+          "name": "個室B (8名)",
+          "type": "room",
+          "availableHours": { "start": "11:00", "end": "22:00" },
+          "availableDays": [0, 1, 2, 3, 4, 5, 6]
+        }
+      ]
+    }
+  ],
+  "restrictions": [
+    {
+      "name": "準備時間 (14:30-17:00)",
+      "expression": "reservation.startHour >= 14 && reservation.startHour < 17",
+      "type": "deny",
+      "combineMode": "and"
+    },
+    {
+      "name": "ラストオーダー21時",
+      "expression": "reservation.startHour >= 21",
+      "type": "deny"
+    },
+    {
+      "name": "火曜定休日",
+      "expression": "reservation.dayOfWeek == 2",
+      "type": "deny",
+      "recurrence": { "type": "weekly", "days": [2] }
+    }
+  ]
+}
