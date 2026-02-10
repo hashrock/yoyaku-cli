@@ -80,11 +80,8 @@ export class ImportProjectUseCase {
               groupId: group.id,
               name: resConfig.name,
               type: resConfig.type,
-              availableHours: resConfig.availableHours
-                ? JSON.stringify(resConfig.availableHours)
-                : null,
-              availableDays: resConfig.availableDays
-                ? JSON.stringify(resConfig.availableDays)
+              availability: resConfig.availability
+                ? JSON.stringify(resConfig.availability)
                 : null,
               capacity: resConfig.capacity ?? 1,
             });
@@ -103,11 +100,8 @@ export class ImportProjectUseCase {
           groupId: null,
           name: resConfig.name,
           type: resConfig.type,
-          availableHours: resConfig.availableHours
-            ? JSON.stringify(resConfig.availableHours)
-            : null,
-          availableDays: resConfig.availableDays
-            ? JSON.stringify(resConfig.availableDays)
+          availability: resConfig.availability
+            ? JSON.stringify(resConfig.availability)
             : null,
           capacity: resConfig.capacity ?? 1,
         });

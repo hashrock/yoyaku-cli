@@ -66,8 +66,7 @@ export function initializeDb(dbPath?: string) {
       group_id INTEGER REFERENCES resource_groups(id),
       name TEXT NOT NULL,
       type TEXT NOT NULL,
-      available_hours TEXT,
-      available_days TEXT,
+      availability TEXT,
       capacity INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL
     )
@@ -75,6 +74,13 @@ export function initializeDb(dbPath?: string) {
 
   try {
     db.run(sql`ALTER TABLE resources ADD COLUMN capacity INTEGER NOT NULL DEFAULT 1`);
+  } catch {
+    // カラムが既に存在する場合は無視
+  }
+
+  // available_hours + available_days → availability への移行
+  try {
+    db.run(sql`ALTER TABLE resources ADD COLUMN availability TEXT`);
   } catch {
     // カラムが既に存在する場合は無視
   }

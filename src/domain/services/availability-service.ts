@@ -3,12 +3,12 @@ import type { Resource, ResourceGroup } from "../entities/resource.js";
 import type { Reservation } from "../entities/reservation.js";
 import type { Restriction } from "../entities/restriction.js";
 import type { ScheduleOverride } from "../entities/schedule-override.js";
+import {
+  type Availability,
+  type TimeRange,
+  dayNumberToKey,
+} from "../entities/availability.js";
 import { evaluateCel, type CelContext } from "./cel-evaluator.js";
-
-interface TimeRange {
-  start: string;
-  end: string;
-}
 
 export interface AvailableSlot {
   start: string;
@@ -39,6 +39,47 @@ function parseAvailableHours(json: string): TimeRange[] {
     return parsed as TimeRange[];
   }
   return [parsed as TimeRange];
+}
+
+interface MinuteRange {
+  startMinutes: number;
+  endMinutes: number;
+}
+
+function toMinuteRanges(ranges: TimeRange[]): MinuteRange[] {
+  return ranges.map((r) => ({
+    startMinutes: timeToMinutes(r.start),
+    endMinutes: timeToMinutes(r.end),
+  }));
+}
+
+/**
+ * availability JSON から指定曜日の時間帯を取得する。
+ * 該当曜日が営業日でなければ null を返す。
+ */
+function resolveAvailabilityForDay(
+  json: string,
+  dayOfWeek: number,
+): TimeRange[] | null {
+  const avail: Availability = JSON.parse(json);
+
+  if (avail.strategy === "simple") {
+    if (avail.days && !avail.days.includes(dayOfWeek)) {
+      return null;
+    }
+    if (Array.isArray(avail.hours)) {
+      return avail.hours;
+    }
+    return [avail.hours];
+  }
+
+  // strategy === "detailed"
+  const dayKey = dayNumberToKey(dayOfWeek);
+  const schedule = avail.schedule[dayKey];
+  if (!schedule || schedule.length === 0) {
+    return null;
+  }
+  return schedule;
 }
 
 /**
@@ -115,41 +156,34 @@ export function calculateAvailableSlots(
     for (const resource of resources) {
       const override = overrides.find((o) => o.resourceId === resource.id);
 
-      let timeRanges: { startMinutes: number; endMinutes: number }[];
+      let timeRanges: MinuteRange[];
 
       if (override) {
         if (!override.available) {
           continue;
         }
         if (override.availableHours) {
-          const ranges = parseAvailableHours(override.availableHours);
-          timeRanges = ranges.map((r) => ({
-            startMinutes: timeToMinutes(r.start),
-            endMinutes: timeToMinutes(r.end),
-          }));
-        } else if (resource.availableHours) {
-          const ranges = parseAvailableHours(resource.availableHours);
-          timeRanges = ranges.map((r) => ({
-            startMinutes: timeToMinutes(r.start),
-            endMinutes: timeToMinutes(r.end),
-          }));
+          timeRanges = toMinuteRanges(
+            parseAvailableHours(override.availableHours),
+          );
+        } else if (resource.availability) {
+          const resolved = resolveAvailabilityForDay(
+            resource.availability,
+            dayOfWeek,
+          );
+          if (!resolved) continue;
+          timeRanges = toMinuteRanges(resolved);
         } else {
           timeRanges = [{ startMinutes: defaultStart, endMinutes: defaultEnd }];
         }
       } else {
-        if (resource.availableDays) {
-          const days = JSON.parse(resource.availableDays) as number[];
-          if (!days.includes(dayOfWeek)) {
-            continue;
-          }
-        }
-
-        if (resource.availableHours) {
-          const ranges = parseAvailableHours(resource.availableHours);
-          timeRanges = ranges.map((r) => ({
-            startMinutes: timeToMinutes(r.start),
-            endMinutes: timeToMinutes(r.end),
-          }));
+        if (resource.availability) {
+          const resolved = resolveAvailabilityForDay(
+            resource.availability,
+            dayOfWeek,
+          );
+          if (!resolved) continue;
+          timeRanges = toMinuteRanges(resolved);
         } else {
           timeRanges = [{ startMinutes: defaultStart, endMinutes: defaultEnd }];
         }
