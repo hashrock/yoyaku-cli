@@ -9,15 +9,18 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/index.ts",
+    "dev:web": "tsx src/web.ts",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@hono/node-server": "^1.19.9",
+    "better-sqlite3": "^11.7.0",
+    "cel-js": "^0.8.0",
     "commander": "^12.1.0",
     "drizzle-orm": "^0.38.0",
-    "better-sqlite3": "^11.7.0",
-    "cel-js": "^0.8.0"
+    "hono": "^4.11.9"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",
