@@ -23,8 +23,7 @@ export class DrizzleResourceRepository implements IResourceRepository {
         groupId: input.groupId ?? null,
         name: input.name,
         type: input.type,
-        availableHours: input.availableHours ?? null,
-        availableDays: input.availableDays ?? null,
+        availability: input.availability ?? null,
         capacity: input.capacity ?? 1,
       })
       .returning()

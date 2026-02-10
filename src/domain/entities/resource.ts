@@ -4,8 +4,7 @@ export interface Resource {
   groupId: number | null;
   name: string;
   type: string;
-  availableHours: string | null;
-  availableDays: string | null;
+  availability: string | null;
   capacity: number;
   createdAt: string;
 }
@@ -15,8 +14,7 @@ export interface CreateResourceInput {
   groupId?: number | null;
   name: string;
   type: string;
-  availableHours?: string | null;
-  availableDays?: string | null;
+  availability?: string | null;
   capacity?: number;
 }
 

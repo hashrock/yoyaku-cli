@@ -15,8 +15,7 @@ export class AddResourceUseCase {
     groupId?: number | null;
     name: string;
     type: string;
-    availableHours?: string | null;
-    availableDays?: string | null;
+    availability?: string | null;
     capacity?: number;
   }): Resource {
     return this.resourceRepo.create({
@@ -24,8 +23,7 @@ export class AddResourceUseCase {
       groupId: input.groupId ?? null,
       name: input.name,
       type: input.type,
-      availableHours: input.availableHours ?? null,
-      availableDays: input.availableDays ?? null,
+      availability: input.availability ?? null,
       capacity: input.capacity ?? 1,
     });
   }

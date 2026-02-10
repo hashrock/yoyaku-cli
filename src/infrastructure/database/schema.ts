@@ -27,8 +27,7 @@ export const resources = sqliteTable("resources", {
   groupId: integer("group_id").references(() => resourceGroups.id),
   name: text("name").notNull(),
   type: text("type").notNull(),
-  availableHours: text("available_hours"),
-  availableDays: text("available_days"),
+  availability: text("availability"),
   capacity: integer("capacity").notNull().default(1),
   createdAt: text("created_at")
     .notNull()

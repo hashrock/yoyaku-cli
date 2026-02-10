@@ -3,6 +3,8 @@
  * `yoyaku project import <file>` で読み込むJSON形式
  */
 
+import type { Availability } from "../domain/entities/availability.js";
+
 export interface ProjectConfig {
   /** プロジェクト名 */
   name: string;
@@ -32,12 +34,8 @@ export interface ResourceConfig {
   name: string;
   /** リソース種類 (staff / seat / room など) */
   type: string;
-  /** 営業時間・出勤時間 (単一 or 複数時間帯) */
-  availableHours?:
-    | { start: string; end: string }
-    | { start: string; end: string }[];
-  /** 営業日・出勤日 (0=日, 1=月, ..., 6=土) */
-  availableDays?: number[];
+  /** 可用性設定 (simple: 全日同一 / detailed: 曜日別) */
+  availability?: Availability;
   /** 同時予約受付数 (デフォルト: 1) */
   capacity?: number;
 }

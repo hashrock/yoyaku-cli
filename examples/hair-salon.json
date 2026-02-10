@@ -10,23 +10,32 @@
         {
           "name": "田中 美咲",
           "type": "staff",
-          "availableHours": { "start": "09:00", "end": "19:00" },
-          "availableDays": [1, 2, 3, 4, 5, 6]
+          "availability": {
+            "strategy": "simple",
+            "hours": { "start": "09:00", "end": "19:00" },
+            "days": [1, 2, 3, 4, 5, 6]
+          }
         },
         {
           "name": "鈴木 健太",
           "type": "staff",
-          "availableHours": { "start": "10:00", "end": "20:00" },
-          "availableDays": [0, 2, 3, 4, 5, 6]
+          "availability": {
+            "strategy": "simple",
+            "hours": { "start": "10:00", "end": "20:00" },
+            "days": [0, 2, 3, 4, 5, 6]
+          }
         },
         {
           "name": "佐藤 あかり",
           "type": "staff",
-          "availableHours": [
-            { "start": "09:00", "end": "12:00" },
-            { "start": "13:00", "end": "18:00" }
-          ],
-          "availableDays": [1, 2, 3, 5, 6]
+          "availability": {
+            "strategy": "simple",
+            "hours": [
+              { "start": "09:00", "end": "12:00" },
+              { "start": "13:00", "end": "18:00" }
+            ],
+            "days": [1, 2, 3, 5, 6]
+          }
         }
       ]
     }
@@ -35,14 +44,20 @@
     {
       "name": "セット面A",
       "type": "seat",
-      "availableHours": { "start": "09:00", "end": "20:00" },
-      "availableDays": [0, 1, 2, 3, 4, 5, 6]
+      "availability": {
+        "strategy": "simple",
+        "hours": { "start": "09:00", "end": "20:00" },
+        "days": [0, 1, 2, 3, 4, 5, 6]
+      }
     },
     {
       "name": "セット面B",
       "type": "seat",
-      "availableHours": { "start": "09:00", "end": "20:00" },
-      "availableDays": [0, 1, 2, 3, 4, 5, 6]
+      "availability": {
+        "strategy": "simple",
+        "hours": { "start": "09:00", "end": "20:00" },
+        "days": [0, 1, 2, 3, 4, 5, 6]
+      }
     }
   ],
   "restrictions": [

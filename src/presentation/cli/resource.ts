@@ -1,5 +1,82 @@
 import { Command } from "commander";
 import type { Container } from "./container.js";
+import type {
+  Availability,
+  SimpleAvailability,
+  DetailedAvailability,
+  TimeRange,
+  DayKey,
+} from "../../domain/entities/availability.js";
+import { DAY_KEYS } from "../../domain/entities/availability.js";
+
+function parseTimeRanges(input: string): TimeRange[] {
+  return input.split(",").map((seg) => {
+    const [start, end] = seg.split("-");
+    return { start, end };
+  });
+}
+
+/**
+ * --schedule オプションをパースして DetailedAvailability を構築する。
+ * 書式: "mon=09:00-12:00,13:00-18:00;tue=09:00-17:00;..."
+ */
+const DAY_ABBR: Record<string, DayKey> = {
+  sun: "sunday",
+  mon: "monday",
+  tue: "tuesday",
+  wed: "wednesday",
+  thu: "thursday",
+  fri: "friday",
+  sat: "saturday",
+};
+
+function parseScheduleOption(input: string): DetailedAvailability {
+  const schedule: Partial<Record<DayKey, TimeRange[]>> = {};
+  const entries = input.split(";");
+  for (const entry of entries) {
+    const [dayPart, hoursPart] = entry.split("=");
+    const dayKey = DAY_ABBR[dayPart.toLowerCase()];
+    if (!dayKey) {
+      throw new Error(
+        `不正な曜日略称: ${dayPart} (使用可能: sun,mon,tue,wed,thu,fri,sat)`,
+      );
+    }
+    schedule[dayKey] = parseTimeRanges(hoursPart);
+  }
+  return { strategy: "detailed", schedule };
+}
+
+function formatAvailability(json: string): {
+  hoursStr: string;
+  daysStr: string;
+} {
+  const avail: Availability = JSON.parse(json);
+  const dayNames = ["日", "月", "火", "水", "木", "金", "土"];
+
+  if (avail.strategy === "simple") {
+    const hours = Array.isArray(avail.hours) ? avail.hours : [avail.hours];
+    const hoursStr = hours.map((h) => `${h.start}-${h.end}`).join(",");
+    const daysStr = avail.days
+      ? avail.days.map((d) => dayNames[d]).join(",")
+      : "全日";
+    return { hoursStr, daysStr };
+  }
+
+  // detailed
+  const parts: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const key = DAY_KEYS[i];
+    const ranges = avail.schedule[key];
+    if (ranges && ranges.length > 0) {
+      const rangeStr = ranges.map((r) => `${r.start}-${r.end}`).join(",");
+      parts.push(`${dayNames[i]}:${rangeStr}`);
+    }
+  }
+  return {
+    hoursStr: parts.length > 0 ? parts.join(" ") : "-",
+    daysStr: "曜日別",
+  };
+}
 
 export function createResourceCommand(container: Container): Command {
   const cmd = new Command("resource").description(
@@ -20,6 +97,10 @@ export function createResourceCommand(container: Container): Command {
       "--days <days>",
       "営業日 (0=日,1=月,...,6=土 カンマ区切り 例: 1,2,3,4,5)",
     )
+    .option(
+      "--schedule <schedule>",
+      '曜日別スケジュール (例: "mon=09:00-18:00;tue=09:00-12:00,13:00-17:00")',
+    )
     .option("-g, --group <id>", "リソースグループID")
     .option("--capacity <num>", "同時予約受付数（デフォルト: 1）", "1")
     .action(
@@ -30,28 +111,35 @@ export function createResourceCommand(container: Container): Command {
           type: string;
           hours?: string;
           days?: string;
+          schedule?: string;
           group?: string;
           capacity: string;
         },
       ) => {
-        let availableHours: string | null = null;
-        if (opts.hours) {
-          const segments = opts.hours.split(",");
-          if (segments.length === 1) {
-            const [start, end] = segments[0].split("-");
-            availableHours = JSON.stringify({ start, end });
-          } else {
-            const ranges = segments.map((seg) => {
-              const [start, end] = seg.split("-");
-              return { start, end };
-            });
-            availableHours = JSON.stringify(ranges);
-          }
-        }
+        let availability: string | null = null;
 
-        let availableDays: string | null = null;
-        if (opts.days) {
-          availableDays = JSON.stringify(opts.days.split(",").map(Number));
+        if (opts.schedule) {
+          // detailed strategy
+          availability = JSON.stringify(parseScheduleOption(opts.schedule));
+        } else if (opts.hours) {
+          // simple strategy
+          const ranges = parseTimeRanges(opts.hours);
+          const simple: SimpleAvailability = {
+            strategy: "simple",
+            hours: ranges.length === 1 ? ranges[0] : ranges,
+          };
+          if (opts.days) {
+            simple.days = opts.days.split(",").map(Number);
+          }
+          availability = JSON.stringify(simple);
+        } else if (opts.days) {
+          // days のみ指定 → simple strategy (hours 省略でデフォルト利用)
+          const simple: SimpleAvailability = {
+            strategy: "simple",
+            hours: { start: "09:00", end: "18:00" },
+            days: opts.days.split(",").map(Number),
+          };
+          availability = JSON.stringify(simple);
         }
 
         const result = container.addResource.execute({
@@ -59,8 +147,7 @@ export function createResourceCommand(container: Container): Command {
           groupId: opts.group ? Number(opts.group) : null,
           name,
           type: opts.type,
-          availableHours,
-          availableDays,
+          availability,
           capacity: Number(opts.capacity),
         });
         const capacityInfo =
@@ -84,26 +171,13 @@ export function createResourceCommand(container: Container): Command {
       console.log("ID\t名前\t\t種類\t定員\t営業時間\t\t営業日");
       console.log("--\t----\t\t----\t----\t--------\t\t------");
       for (const r of resources) {
-        const hours = r.availableHours
-          ? JSON.parse(r.availableHours)
-          : null;
-        const days = r.availableDays ? JSON.parse(r.availableDays) : null;
-        let hoursStr: string;
-        if (!hours) {
-          hoursStr = "デフォルト";
-        } else if (Array.isArray(hours)) {
-          hoursStr = hours
-            .map(
-              (h: { start: string; end: string }) => `${h.start}-${h.end}`,
-            )
-            .join(",");
-        } else {
-          hoursStr = `${hours.start}-${hours.end}`;
+        if (!r.availability) {
+          console.log(
+            `${r.id}\t${r.name}\t\t${r.type}\t${r.capacity}\tデフォルト\t\t全日`,
+          );
+          continue;
         }
-        const dayNames = ["日", "月", "火", "水", "木", "金", "土"];
-        const daysStr = days
-          ? (days as number[]).map((d: number) => dayNames[d]).join(",")
-          : "全日";
+        const { hoursStr, daysStr } = formatAvailability(r.availability);
         console.log(
           `${r.id}\t${r.name}\t\t${r.type}\t${r.capacity}\t${hoursStr}\t\t${daysStr}`,
         );
