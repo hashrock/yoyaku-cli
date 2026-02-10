@@ -83,8 +83,11 @@ describe("Availability", () => {
       projectId,
       name: "席A",
       type: "seat",
-      availableHours: JSON.stringify({ start: "11:00", end: "14:00" }),
-      availableDays: JSON.stringify([0, 1, 2, 3, 4, 5, 6]),
+      availability: JSON.stringify({
+        strategy: "simple",
+        hours: { start: "11:00", end: "14:00" },
+        days: [0, 1, 2, 3, 4, 5, 6],
+      }),
     });
 
     const slots = ctx.getAvailableSlots.execute(projectId, "2026-02-09", 60, 30);
@@ -105,8 +108,11 @@ describe("Availability", () => {
       projectId,
       name: "田中",
       type: "staff",
-      availableHours: JSON.stringify({ start: "09:00", end: "18:00" }),
-      availableDays: JSON.stringify([1, 2, 3, 4, 5]),
+      availability: JSON.stringify({
+        strategy: "simple",
+        hours: { start: "09:00", end: "18:00" },
+        days: [1, 2, 3, 4, 5],
+      }),
     });
 
     const sundaySlots = ctx.getAvailableSlots.execute(projectId, "2026-02-08", 60, 30);
@@ -158,7 +164,11 @@ describe("Availability", () => {
         projectId: project2.id,
         name: "従業員X",
         type: "staff",
-        availableDays: JSON.stringify([0, 1, 2, 3, 4, 5, 6]),
+        availability: JSON.stringify({
+          strategy: "simple",
+          hours: { start: "09:00", end: "20:00" },
+          days: [0, 1, 2, 3, 4, 5, 6],
+        }),
       });
 
       const slots = ctx.getAvailableSlots.execute(project2.id, "2026-02-09", 60, 30);
@@ -175,11 +185,14 @@ describe("Availability", () => {
         projectId,
         name: "従業員A",
         type: "staff",
-        availableHours: JSON.stringify([
-          { start: "09:00", end: "12:00" },
-          { start: "13:00", end: "20:00" },
-        ]),
-        availableDays: JSON.stringify([0, 1, 2, 3, 4, 5, 6]),
+        availability: JSON.stringify({
+          strategy: "simple",
+          hours: [
+            { start: "09:00", end: "12:00" },
+            { start: "13:00", end: "20:00" },
+          ],
+          days: [0, 1, 2, 3, 4, 5, 6],
+        }),
       });
 
       const slots = ctx.getAvailableSlots.execute(projectId, "2026-02-09", 60, 30);
@@ -217,22 +230,28 @@ describe("Availability", () => {
         projectId,
         name: "従業員A",
         type: "staff",
-        availableHours: JSON.stringify([
-          { start: "09:00", end: "12:00" },
-          { start: "13:00", end: "18:00" },
-        ]),
-        availableDays: JSON.stringify([0, 1, 2, 3, 4, 5, 6]),
+        availability: JSON.stringify({
+          strategy: "simple",
+          hours: [
+            { start: "09:00", end: "12:00" },
+            { start: "13:00", end: "18:00" },
+          ],
+          days: [0, 1, 2, 3, 4, 5, 6],
+        }),
       });
 
       ctx.resourceRepo.create({
         projectId,
         name: "従業員B",
         type: "staff",
-        availableHours: JSON.stringify([
-          { start: "09:00", end: "13:00" },
-          { start: "14:00", end: "18:00" },
-        ]),
-        availableDays: JSON.stringify([0, 1, 2, 3, 4, 5, 6]),
+        availability: JSON.stringify({
+          strategy: "simple",
+          hours: [
+            { start: "09:00", end: "13:00" },
+            { start: "14:00", end: "18:00" },
+          ],
+          days: [0, 1, 2, 3, 4, 5, 6],
+        }),
       });
 
       const slots = ctx.getAvailableSlots.execute(projectId, "2026-02-09", 60, 30);
@@ -273,8 +292,11 @@ describe("Availability", () => {
         projectId,
         name: "従業員C",
         type: "staff",
-        availableHours: JSON.stringify({ start: "13:00", end: "18:00" }),
-        availableDays: JSON.stringify([4, 5]),
+        availability: JSON.stringify({
+          strategy: "simple",
+          hours: { start: "13:00", end: "18:00" },
+          days: [4, 5],
+        }),
       });
 
       const normalSlots = ctx.getAvailableSlots.execute(projectId, "2026-02-09", 60, 30);
@@ -301,8 +323,11 @@ describe("Availability", () => {
         projectId,
         name: "従業員D",
         type: "staff",
-        availableHours: JSON.stringify({ start: "09:00", end: "18:00" }),
-        availableDays: JSON.stringify([0, 1, 2, 3, 4, 5, 6]),
+        availability: JSON.stringify({
+          strategy: "simple",
+          hours: { start: "09:00", end: "18:00" },
+          days: [0, 1, 2, 3, 4, 5, 6],
+        }),
       });
 
       const normalSlots = ctx.getAvailableSlots.execute(projectId, "2026-02-09", 60, 30);
@@ -323,8 +348,11 @@ describe("Availability", () => {
         projectId,
         name: "従業員E",
         type: "staff",
-        availableHours: JSON.stringify({ start: "09:00", end: "18:00" }),
-        availableDays: JSON.stringify([0, 1, 2, 3, 4, 5, 6]),
+        availability: JSON.stringify({
+          strategy: "simple",
+          hours: { start: "09:00", end: "18:00" },
+          days: [0, 1, 2, 3, 4, 5, 6],
+        }),
       });
 
       ctx.scheduleOverrideRepo.create({
@@ -354,30 +382,39 @@ describe("Availability", () => {
         projectId: salon.id,
         name: "従業員A",
         type: "staff",
-        availableHours: JSON.stringify([
-          { start: "09:00", end: "12:00" },
-          { start: "13:00", end: "20:00" },
-        ]),
-        availableDays: JSON.stringify([0, 1, 2, 3, 4, 5, 6]),
+        availability: JSON.stringify({
+          strategy: "simple",
+          hours: [
+            { start: "09:00", end: "12:00" },
+            { start: "13:00", end: "20:00" },
+          ],
+          days: [0, 1, 2, 3, 4, 5, 6],
+        }),
       });
 
       ctx.resourceRepo.create({
         projectId: salon.id,
         name: "従業員B",
         type: "staff",
-        availableHours: JSON.stringify([
-          { start: "09:00", end: "13:00" },
-          { start: "14:00", end: "20:00" },
-        ]),
-        availableDays: JSON.stringify([0, 1, 2, 3, 4, 5, 6]),
+        availability: JSON.stringify({
+          strategy: "simple",
+          hours: [
+            { start: "09:00", end: "13:00" },
+            { start: "14:00", end: "20:00" },
+          ],
+          days: [0, 1, 2, 3, 4, 5, 6],
+        }),
       });
 
       const empC = ctx.resourceRepo.create({
         projectId: salon.id,
         name: "従業員C",
         type: "staff",
-        availableHours: JSON.stringify({ start: "13:00", end: "20:00" }),
-        availableDays: JSON.stringify([4, 5]),
+        availability: JSON.stringify({
+          strategy: "simple",
+          hours: { start: "13:00", end: "20:00" },
+          days: [4, 5],
+        }),
       });
 
       ctx.scheduleOverrideRepo.create({

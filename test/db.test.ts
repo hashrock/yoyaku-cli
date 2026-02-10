@@ -59,7 +59,7 @@ describe("Database schema", () => {
   });
 
   describe("resources", () => {
-    it("should create a resource with available hours and days", () => {
+    it("should create a resource with availability", () => {
       const project = db
         .insert(schema.projects)
         .values({ name: "テスト" })
@@ -72,15 +72,19 @@ describe("Database schema", () => {
           projectId: project.id,
           name: "田中",
           type: "staff",
-          availableHours: JSON.stringify({ start: "09:00", end: "18:00" }),
-          availableDays: JSON.stringify([1, 2, 3, 4, 5]),
+          availability: JSON.stringify({
+            strategy: "simple",
+            hours: { start: "09:00", end: "18:00" },
+            days: [1, 2, 3, 4, 5],
+          }),
         })
         .returning()
         .get();
 
       expect(resource.name).toBe("田中");
       expect(resource.type).toBe("staff");
-      const hours = JSON.parse(resource.availableHours!);
+      const availability = JSON.parse(resource.availability!);
+      const hours = availability.hours;
       expect(hours.start).toBe("09:00");
       expect(hours.end).toBe("18:00");
     });
